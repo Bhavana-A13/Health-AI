@@ -98,10 +98,23 @@ def groq_chat(messages, temperature=0.2):
         if not answer:
             return None, "No response was generated. Please try again."
         return answer, None
+    # except Exception as error:
+    #     message = str(error).lower()
+    #     if "rate" in message or "429" in message:
+    #         return None, "HealthAI is receiving too many requests right now. Please try again shortly."
+    #     return None, "HealthAI could not connect to Groq right now. Please check the API key and try again."
     except Exception as error:
+        print(
+            f"Groq error: {type(error).__name__} | "
+            f"Status: {getattr(error, 'status_code', 'unknown')} | "
+            f"Details: {str(error)[:300]}"
+        )
+
         message = str(error).lower()
+
         if "rate" in message or "429" in message:
             return None, "HealthAI is receiving too many requests right now. Please try again shortly."
+
         return None, "HealthAI could not connect to Groq right now. Please check the API key and try again."
 
 
