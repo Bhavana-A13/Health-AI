@@ -248,42 +248,51 @@ def save_conversation(conversation_id):
     return jsonify(message="Conversation saved.")
 
 
+
 @app.route("/api/chat", methods=["POST"])
 def chat():
-    user = require_user()
-    if not user:
-        return jsonify(error="Authentication required."), 401
     data = request.get_json(silent=True) or {}
+
     question = str(data.get("message", "")).strip()
-    conversation_id = data.get("conversation_id")
+
     if not question:
         return jsonify(error="Please enter a health question."), 400
+
     if len(question) > 2000:
         return jsonify(error="Please keep your question under 2000 characters."), 400
 
-    with get_db() as db:
-        if conversation_id:
-            conversation = db.execute("SELECT id FROM conversations WHERE id=? AND user_id=?", (conversation_id, user["id"])).fetchone()
-            if not conversation:
-                return jsonify(error="Conversation not found."), 404
-        else:
-            title = question[:60] + ("..." if len(question) > 60 else "")
-            cursor = db.execute("INSERT INTO conversations(user_id,title) VALUES(?,?)", (user["id"], title))
-            conversation_id = cursor.lastrowid
+    # Get conversation history from the visitor's browser
+    raw_history = data.get("history", [])
 
-        previous = db.execute("SELECT sender,content FROM messages WHERE conversation_id=? ORDER BY id DESC LIMIT 10", (conversation_id,)).fetchall()
-        history = [{"role": "assistant" if row["sender"] == "assistant" else "user", "content": row["content"]} for row in reversed(previous)]
-        db.execute("INSERT INTO messages(conversation_id,sender,content) VALUES(?,?,?)", (conversation_id, "user", question))
+    if not isinstance(raw_history, list):
+        return jsonify(error="Invalid conversation history."), 400
 
+    history = []
+
+    for item in raw_history[-10:]:
+        if not isinstance(item, dict):
+            continue
+
+        role = item.get("role")
+        content = item.get("content")
+
+        if role in ("user", "assistant") and isinstance(content, str):
+            content = content.strip()
+
+            if content and len(content) <= 2000:
+                history.append({
+                    "role": role,
+                    "content": content
+                })
+
+    # Generate the AI response using Groq
     answer, error = generate_health_answer(question, history)
+
     if error:
-        return jsonify(error=error, conversation_id=conversation_id), 502
+        return jsonify(error=error), 502
 
-    with get_db() as db:
-        db.execute("INSERT INTO messages(conversation_id,sender,content) VALUES(?,?,?)", (conversation_id, "assistant", answer))
-        db.execute("UPDATE conversations SET updated_at=CURRENT_TIMESTAMP WHERE id=?", (conversation_id,))
-    return jsonify(answer=answer, conversation_id=conversation_id)
 
+    return jsonify(answer=answer)
 
 @app.route("/api/health/topics")
 def health_topics():
@@ -297,19 +306,46 @@ def health_topics():
     ])
 
 
+# @app.route("/api/health/explain", methods=["POST"])
+# def explain_health_term():
+#     user = require_user()
+#     if not user:
+#         return jsonify(error="Authentication required."), 401
+#     data = request.get_json(silent=True) or {}
+#     term = str(data.get("term", "")).strip()
+#     if not term:
+#         return jsonify(error="Please enter a health term."), 400
+#     prompt = f"Explain the health or medical term '{term}' clearly. Include simple meaning, common context or causes, general prevention where appropriate, and when to seek professional advice."
+#     answer, error = generate_health_answer(prompt, [])
+#     if error:
+#         return jsonify(error=error), 502
+#     return jsonify(answer=answer)
+
+
 @app.route("/api/health/explain", methods=["POST"])
 def explain_health_term():
-    user = require_user()
-    if not user:
-        return jsonify(error="Authentication required."), 401
     data = request.get_json(silent=True) or {}
+
     term = str(data.get("term", "")).strip()
+
     if not term:
         return jsonify(error="Please enter a health term."), 400
-    prompt = f"Explain the health or medical term '{term}' clearly. Include simple meaning, common context or causes, general prevention where appropriate, and when to seek professional advice."
+
+    if len(term) > 200:
+        return jsonify(error="Please enter a shorter health term."), 400
+
+    prompt = (
+        f"Explain the health or medical term '{term}' clearly. "
+        "Include simple meaning, common context or causes, "
+        "general prevention where appropriate, and when to seek "
+        "professional advice."
+    )
+
     answer, error = generate_health_answer(prompt, [])
+
     if error:
         return jsonify(error=error), 502
+
     return jsonify(answer=answer)
 
 

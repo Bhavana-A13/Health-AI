@@ -362,8 +362,33 @@ function getHealthResponse(question) {
     return "I can currently provide basic educational information about healthy diets, key nutrients, fruits and vegetables, healthy eating habits, and food safety. Try asking a question about one of these topics. This demo uses predefined responses; AI-powered answers will require a backend connection.";
 }
 
+// let activeConversationId = null;
+// let csrfToken = "";
+const CHAT_STORAGE_KEY = "healthai_conversations";
+
+let conversations = [];
+
+try {
+    conversations = JSON.parse(
+        localStorage.getItem(CHAT_STORAGE_KEY) || "[]"
+    );
+
+    if (!Array.isArray(conversations)) {
+        conversations = [];
+    }
+} catch (error) {
+    conversations = [];
+}
+
 let activeConversationId = null;
 let csrfToken = "";
+
+function saveConversations() {
+    localStorage.setItem(
+        CHAT_STORAGE_KEY,
+        JSON.stringify(conversations)
+    );
+}
 
 async function ensureCsrfToken() {
     if (csrfToken) return csrfToken;
@@ -376,19 +401,101 @@ async function ensureCsrfToken() {
 }
 
 // Send a chat message through the secure Flask and Groq backend.
+// async function sendMessage(question) {
+//     const cleanedQuestion = question.trim();
+//     if (!cleanedQuestion) return;
+
+//     addMessage(cleanedQuestion, "user");
+
+//     const sendButton = document.querySelector("#chatForm button[type='submit']");
+//     sendButton.disabled = true;
+
+//     const typingId = addTypingIndicator();
+
+//     try {
+//         await ensureCsrfToken();
+//         const response = await fetch(`${API_BASE}/api/chat`, {
+//             method: "POST",
+//             credentials: "include",
+//             headers: {
+//                 "Content-Type": "application/json",
+//                 "X-CSRF-Token": csrfToken
+//             },
+//             body: JSON.stringify({
+//                 message: cleanedQuestion,
+//                 conversation_id: activeConversationId
+//             })
+//         });
+//         const data = await response.json();
+//         removeTypingIndicator(typingId);
+
+//         if (!response.ok) {
+//             addMessage(data.error || "HealthAI could not respond. Please try again.", "assistant");
+//             return;
+//         }
+
+//         activeConversationId = data.conversation_id;
+//         addMessage(data.answer, "assistant");
+//     } catch (error) {
+//         removeTypingIndicator(typingId);
+//         addMessage("Cannot connect to HealthAI right now. Please check your internet connection and try again.", "assistant");
+//     } finally {
+//         sendButton.disabled = false;
+//     }
+// }
+
 async function sendMessage(question) {
     const cleanedQuestion = question.trim();
     if (!cleanedQuestion) return;
 
+    // Create a new conversation if needed
+    if (!activeConversationId) {
+        activeConversationId =
+            typeof crypto.randomUUID === "function"
+                ? crypto.randomUUID()
+                : Date.now().toString();
+
+        conversations.unshift({
+            id: activeConversationId,
+            title: cleanedQuestion.slice(0, 60),
+            messages: []
+        });
+    }
+
+    const conversation = conversations.find(
+        item => item.id === activeConversationId
+    );
+
+    if (!conversation) return;
+
+    // Get previous messages for AI context
+    const history = conversation.messages
+        .slice(-10)
+        .map(message => ({
+            role: message.sender,
+            content: message.content
+        }));
+
     addMessage(cleanedQuestion, "user");
 
-    const sendButton = document.querySelector("#chatForm button[type='submit']");
-    sendButton.disabled = true;
+    conversation.messages.push({
+        sender: "user",
+        content: cleanedQuestion
+    });
+
+    saveConversations();
+
+    const sendButton = document.querySelector(
+        "#chatForm button[type='submit']"
+    );
+
+    if (sendButton) sendButton.disabled = true;
 
     const typingId = addTypingIndicator();
 
     try {
         await ensureCsrfToken();
+
         const response = await fetch(`${API_BASE}/api/chat`, {
             method: "POST",
             credentials: "include",
@@ -398,24 +505,39 @@ async function sendMessage(question) {
             },
             body: JSON.stringify({
                 message: cleanedQuestion,
-                conversation_id: activeConversationId
+                history: history
             })
         });
+
         const data = await response.json();
         removeTypingIndicator(typingId);
 
         if (!response.ok) {
-            addMessage(data.error || "HealthAI could not respond. Please try again.", "assistant");
+            addMessage(
+                data.error || "HealthAI could not respond. Please try again.",
+                "assistant"
+            );
             return;
         }
 
-        activeConversationId = data.conversation_id;
         addMessage(data.answer, "assistant");
+
+        conversation.messages.push({
+            sender: "assistant",
+            content: data.answer
+        });
+
+        saveConversations();
+
     } catch (error) {
         removeTypingIndicator(typingId);
-        addMessage("Cannot connect to HealthAI right now. Please check your internet connection and try again.", "assistant");
+
+        addMessage(
+            "Cannot connect to HealthAI right now. Please check your internet connection and try again.",
+            "assistant"
+        );
     } finally {
-        sendButton.disabled = false;
+        if (sendButton) sendButton.disabled = false;
     }
 }
 
@@ -505,93 +627,189 @@ async function explainHealthTerm() {
     }
 }
 
-async function loadProfileAndHistory() {
-    await ensureCsrfToken();
-    try {
-        const profileResponse = await fetch(`${API_BASE}/api/profile`, { credentials: "include" });
-        if (profileResponse.ok) {
-            const profile = await profileResponse.json();
-            document.getElementById("profileSummary").textContent = `${profile.user.email} · ${profile.user.provider}`;
-            document.getElementById("profileName").value = profile.user.name;
-        }
+// async function loadProfileAndHistory() {
+//     await ensureCsrfToken();
+//     try {
+//         const profileResponse = await fetch(`${API_BASE}/api/profile`, { credentials: "include" });
+//         if (profileResponse.ok) {
+//             const profile = await profileResponse.json();
+//             document.getElementById("profileSummary").textContent = `${profile.user.email} · ${profile.user.provider}`;
+//             document.getElementById("profileName").value = profile.user.name;
+//         }
 
-        const historyResponse = await fetch(`${API_BASE}/api/conversations`, { credentials: "include" });
-        if (!historyResponse.ok) return;
-        const history = await historyResponse.json();
-        const container = document.getElementById("conversationHistory");
-        container.replaceChildren();
-        if (!history.conversations.length) {
-            container.innerHTML = "<p>No saved conversation history yet.</p>";
-            return;
-        }
-        history.conversations.forEach(conversation => {
-            const row = document.createElement("div");
-            row.className = "history-row";
-            row.innerHTML = `<button type="button" class="text-button"></button><button type="button" class="text-button">Delete</button>`;
-            row.firstElementChild.textContent = conversation.title;
-            row.firstElementChild.onclick = () => openConversation(conversation.id);
-            row.lastElementChild.onclick = () => deleteConversation(conversation.id);
-            container.appendChild(row);
-        });
-    } catch (error) {
-        console.error("Could not load profile or history", error);
+//         const historyResponse = await fetch(`${API_BASE}/api/conversations`, { credentials: "include" });
+//         if (!historyResponse.ok) return;
+//         const history = await historyResponse.json();
+//         const container = document.getElementById("conversationHistory");
+//         container.replaceChildren();
+//         if (!history.conversations.length) {
+//             container.innerHTML = "<p>No saved conversation history yet.</p>";
+//             return;
+//         }
+//         history.conversations.forEach(conversation => {
+//             const row = document.createElement("div");
+//             row.className = "history-row";
+//             row.innerHTML = `<button type="button" class="text-button"></button><button type="button" class="text-button">Delete</button>`;
+//             row.firstElementChild.textContent = conversation.title;
+//             row.firstElementChild.onclick = () => openConversation(conversation.id);
+//             row.lastElementChild.onclick = () => deleteConversation(conversation.id);
+//             container.appendChild(row);
+//         });
+//     } catch (error) {
+//         console.error("Could not load profile or history", error);
+//     }
+// }
+
+function loadProfileAndHistory() {
+    const container = document.getElementById("conversationHistory");
+
+    if (!container) return;
+
+    container.replaceChildren();
+
+    if (conversations.length === 0) {
+        const emptyMessage = document.createElement("p");
+        emptyMessage.textContent = "No saved conversation history yet.";
+        container.appendChild(emptyMessage);
+        return;
     }
+
+    conversations.forEach(conversation => {
+        const row = document.createElement("div");
+        row.className = "history-row";
+
+        const openButton = document.createElement("button");
+        openButton.type = "button";
+        openButton.className = "text-button";
+        openButton.textContent = conversation.title;
+        openButton.onclick = () => openConversation(conversation.id);
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "text-button";
+        deleteButton.textContent = "Delete";
+        deleteButton.onclick = () => deleteConversation(conversation.id);
+
+        row.appendChild(openButton);
+        row.appendChild(deleteButton);
+
+        container.appendChild(row);
+    });
 }
 
-async function updateProfile() {
-    const name = document.getElementById("profileName").value.trim();
-    await ensureCsrfToken();
-    const response = await fetch(`${API_BASE}/api/profile`, {
-        method: "PUT", credentials: "include",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
-        body: JSON.stringify({ name })
-    });
-    const data = await response.json();
-    alert(data.message || data.error || "Profile updated.");
-    if (response.ok) loadProfileAndHistory();
+// async function updateProfile() {
+//     const name = document.getElementById("profileName").value.trim();
+//     await ensureCsrfToken();
+//     const response = await fetch(`${API_BASE}/api/profile`, {
+//         method: "PUT", credentials: "include",
+//         headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+//         body: JSON.stringify({ name })
+//     });
+//     const data = await response.json();
+//     alert(data.message || data.error || "Profile updated.");
+//     if (response.ok) loadProfileAndHistory();
+// }
+function updateProfile() {
+    alert("Profile editing is unavailable in Guest Mode.");
 }
+
+// function newConversation() {
+//     activeConversationId = null;
+//     const messages = document.getElementById("messages");
+//     messages.innerHTML = '<div class="message assistant-message"><div class="message-avatar">💚</div><div class="message-bubble"><strong>Hello! I\'m HealthAI.</strong><p>What would you like to learn about your health today?</p></div></div>';
+//     showScreen("chat");
+// }
 
 function newConversation() {
     activeConversationId = null;
+
     const messages = document.getElementById("messages");
-    messages.innerHTML = '<div class="message assistant-message"><div class="message-avatar">💚</div><div class="message-bubble"><strong>Hello! I\'m HealthAI.</strong><p>What would you like to learn about your health today?</p></div></div>';
+
+    messages.innerHTML = `
+        <div class="message assistant-message">
+            <div class="message-avatar">💚</div>
+            <div class="message-bubble">
+                <strong>Hello! I'm HealthAI.</strong>
+                <p>What would you like to learn about your health today?</p>
+            </div>
+        </div>
+    `;
+
     showScreen("chat");
 }
 
-async function saveActiveConversation() {
+// 
+
+function saveActiveConversation() {
     if (!activeConversationId) {
         alert("Send a message first to create a conversation.");
         return;
     }
-    await ensureCsrfToken();
-    const response = await fetch(`${API_BASE}/api/conversations/${activeConversationId}/save`, {
-        method: "POST", credentials: "include",
-        headers: { "X-CSRF-Token": csrfToken }
-    });
-    const data = await response.json();
-    alert(data.message || data.error);
+
+    saveConversations();
+
+    alert("Your conversation is automatically saved in this browser! 💚");
+
     loadProfileAndHistory();
 }
 
-async function openConversation(conversationId) {
-    const response = await fetch(`${API_BASE}/api/conversations/${conversationId}`, { credentials: "include" });
-    if (!response.ok) return;
-    const data = await response.json();
+
+// async function openConversation(conversationId) {
+//     const response = await fetch(`${API_BASE}/api/conversations/${conversationId}`, { credentials: "include" });
+//     if (!response.ok) return;
+//     const data = await response.json();
+//     activeConversationId = conversationId;
+//     const messages = document.getElementById("messages");
+//     messages.replaceChildren();
+//     data.messages.forEach(message => addMessage(message.content, message.sender));
+//     showScreen("chat");
+// }
+
+function openConversation(conversationId) {
+    const conversation = conversations.find(
+        item => item.id === conversationId
+    );
+
+    if (!conversation) return;
+
     activeConversationId = conversationId;
+
     const messages = document.getElementById("messages");
     messages.replaceChildren();
-    data.messages.forEach(message => addMessage(message.content, message.sender));
+
+    conversation.messages.forEach(message => {
+        addMessage(message.content, message.sender);
+    });
+
     showScreen("chat");
 }
 
-async function deleteConversation(conversationId) {
+// async function deleteConversation(conversationId) {
+//     if (!confirm("Delete this conversation?")) return;
+//     await ensureCsrfToken();
+//     const response = await fetch(`${API_BASE}/api/conversations/${conversationId}`, {
+//         method: "DELETE", credentials: "include",
+//         headers: { "X-CSRF-Token": csrfToken }
+//     });
+//     if (response.ok) loadProfileAndHistory();
+// }
+
+
+function deleteConversation(conversationId) {
     if (!confirm("Delete this conversation?")) return;
-    await ensureCsrfToken();
-    const response = await fetch(`${API_BASE}/api/conversations/${conversationId}`, {
-        method: "DELETE", credentials: "include",
-        headers: { "X-CSRF-Token": csrfToken }
-    });
-    if (response.ok) loadProfileAndHistory();
+
+    conversations = conversations.filter(
+        item => item.id !== conversationId
+    );
+
+    saveConversations();
+
+    if (activeConversationId === conversationId) {
+        activeConversationId = null;
+        newConversation();
+    }
+
+    loadProfileAndHistory();
 }
 
 // Start the application on the Home screen
