@@ -612,9 +612,15 @@ document.addEventListener("DOMContentLoaded", function () {
 // ==================================
 
 // Use the Flask origin when serving as a normal app; use the backend while live-previewing.
-const API_BASE = window.location.port === "5000"
-  ? ""
-  : (window.location.hostname === "127.0.0.1" ? "http://127.0.0.1:5000" : "http://localhost:5000");
+
+const isLocalPreview =
+    ["localhost", "127.0.0.1"].includes(window.location.hostname) &&
+    window.location.port !== "5000";
+
+const API_BASE = isLocalPreview
+    ? "http://127.0.0.1:5000"
+    : "";
+
 
 // Show one onboarding screen at a time.
 
