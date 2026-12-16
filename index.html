@@ -1,0 +1,378 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#2D9C28">
+    <meta name="description" content="HealthAI provides general health education about nutrition, healthy eating, and food safety.">
+
+    <title>HealthAI - Health Information Assistant</title>
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="manifest" href="manifest.json">
+</head>
+
+<body class="welcome-mode">
+
+<!-- HEALTHAI ONBOARDING -->
+<div id="authFlow" class="auth-flow"> 
+
+  
+   <section id="welcomeScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">♡ Health<span>AI</span></div>
+
+      <div class="animated-health-robot">
+        <div class="robot-antenna"></div>
+        <div class="robot-face">
+          <span class="robot-eye"></span>
+          <span class="robot-eye"></span>
+          <span class="robot-smile"></span>
+          <span class="robot-cross">+</span>
+        </div>
+        <div class="robot-torso">♥</div>
+        <div class="robot-hand left-hand"></div>
+        <div class="robot-hand right-hand"></div>
+      </div>
+
+      <h1>Your Health, Your Priority.</h1>
+      <p>Your friendly AI companion for understanding health and building healthier habits.</p>
+
+      <button class="auth-primary" onclick="startHealthAI()">
+        Get Started <span>→</span>
+      </button>
+
+      <div class="auth-dots">
+        <span class="active"></span><span></span><span></span>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+    <!-- App Header -->
+    <header class="app-header">
+        <div class="app-logo">💚</div>
+        <div>
+            <h1>HealthAI</h1>
+            <p>Your health learning companion</p>
+        </div>
+    </header>
+
+    <main class="app-content">
+    <div id="appShell" hidden>
+    
+
+        <!-- HOME SCREEN -->
+        <section id="home" class="app-screen active">
+            <div class="welcome-card">
+                <p class="welcome-label">WELCOME TO HEALTHAI</p>
+                <h2>Hello! 👋</h2>
+                <p>
+                    Learn simple ways to understand nutrition,
+                    healthy eating, and food safety.
+                </p>
+
+                <div class="health-character" aria-hidden="true">
+                    🩺
+                </div>
+
+                <button class="primary-button"
+                        onclick="showScreen('topics')">
+                    Explore Health Topics
+                </button>
+            </div>
+
+            <div class="thought-card">
+                <span class="section-label">A POSITIVE THOUGHT 🌱</span>
+                <p id="positiveThought">
+                    Small healthy choices can make a big difference.
+                </p>
+            </div>
+
+            <div class="home-chat-card">
+                <h3>Have a health question?</h3>
+                <p>Ask HealthAI for general health information.</p>
+                <button class="secondary-button"
+                        onclick="showScreen('chat')">
+                    Chat with HealthAI
+                </button>
+            </div>
+
+            <div class="about-card">
+                <h3>Daily Wellness Tip</h3>
+                <p id="dailyWellnessTip">Take regular movement breaks and drink water throughout the day.</p>
+                <button class="text-button" type="button" onclick="changeDailyWellnessTip()">Another tip</button>
+            </div>
+
+            <div class="about-card">
+                <h3>Smart Health Explainer</h3>
+                <p>Enter a medical or health term for a simple explanation.</p>
+                <label for="healthTermInput">Health term</label>
+                <input id="healthTermInput" type="text" placeholder="For example, dehydration">
+                <button class="secondary-button" type="button" onclick="explainHealthTerm()">Explain term</button>
+                <div id="healthTermResult" aria-live="polite"></div>
+            </div>
+        </section>
+
+
+        <!-- HEALTH TOPICS SCREEN -->
+        <section id="topics" class="app-screen">
+            <div class="screen-heading">
+                <p class="section-label">LEARN AND GROW 🌿</p>
+                <h2>Health Topics</h2>
+                <p>Explore useful information for everyday life.</p>
+            </div>
+
+            <div class="topic-list">
+
+                <button class="topic-card"
+                        onclick="openTopic('healthy-diet')">
+                    <span class="topic-icon">🥗</span>
+                    <span class="topic-details">
+                        <strong>Healthy Diet</strong>
+                        <small>Build balanced eating habits.</small>
+                    </span>
+                    <span class="topic-arrow">›</span>
+                </button>
+
+                <button class="topic-card"
+                        onclick="openTopic('nutrients')">
+                    <span class="topic-icon">🍎</span>
+                    <span class="topic-details">
+                        <strong>Key Nutrients</strong>
+                        <small>Learn about vitamins, minerals, and more.</small>
+                    </span>
+                    <span class="topic-arrow">›</span>
+                </button>
+
+                <button class="topic-card"
+                        onclick="openTopic('fruits-vegetables')">
+                    <span class="topic-icon">🥦</span>
+                    <span class="topic-details">
+                        <strong>Fruits and Vegetables</strong>
+                        <small>Understand their health benefits.</small>
+                    </span>
+                    <span class="topic-arrow">›</span>
+                </button>
+
+                <button class="topic-card"
+                        onclick="openTopic('eating-habits')">
+                    <span class="topic-icon">🍽️</span>
+                    <span class="topic-details">
+                        <strong>Healthy Eating Habits</strong>
+                        <small>Simple habits for everyday meals.</small>
+                    </span>
+                    <span class="topic-arrow">›</span>
+                </button>
+
+                <button class="topic-card"
+                        onclick="openTopic('food-safety')">
+                    <span class="topic-icon">🧼</span>
+                    <span class="topic-details">
+                        <strong>Food Safety</strong>
+                        <small>Learn safe food handling and prevention.</small>
+                    </span>
+                    <span class="topic-arrow">›</span>
+                </button>
+
+                <button class="topic-card" onclick="openTopic('fitness')">
+                    <span class="topic-icon">🏃</span>
+                    <span class="topic-details"><strong>Fitness</strong><small>Build safe movement and exercise habits.</small></span>
+                    <span class="topic-arrow">›</span>
+                </button>
+
+                <button class="topic-card" onclick="openTopic('sleep')">
+                    <span class="topic-icon">🌙</span>
+                    <span class="topic-details"><strong>Sleep</strong><small>Understand healthy sleep and rest.</small></span>
+                    <span class="topic-arrow">›</span>
+                </button>
+
+                <button class="topic-card" onclick="openTopic('mental-wellness')">
+                    <span class="topic-icon">🧘</span>
+                    <span class="topic-details"><strong>Mental Wellness</strong><small>Learn practical stress and mindfulness habits.</small></span>
+                    <span class="topic-arrow">›</span>
+                </button>
+
+                <button class="topic-card" onclick="openTopic('preventive-care')">
+                    <span class="topic-icon">🩺</span>
+                    <span class="topic-details"><strong>Preventive Care</strong><small>Explore checkups, vaccines and hygiene.</small></span>
+                    <span class="topic-arrow">›</span>
+                </button>
+
+            </div>
+
+            <div id="topicDetails" class="topic-details-panel" hidden>
+                <button class="text-button"
+                        onclick="closeTopic()">
+                    ← Back to topics
+                </button>
+                <h3 id="topicTitle"></h3>
+                <div id="topicContent"></div>
+                <button class="secondary-button"
+                        onclick="askAboutTopic()">
+                    Ask HealthAI about this topic
+                </button>
+            </div>
+        </section>
+
+
+        <!-- AI CHAT SCREEN -->
+        <section id="chat" class="app-screen">
+            <div class="screen-heading">
+                <p class="section-label">HERE TO HELP 💬</p>
+                <h2>Ask HealthAI</h2>
+                <p>Ask questions about nutrition and food safety.</p>
+            </div>
+
+            <div class="chat-card">
+                <div id="messages" class="messages-area"
+                     aria-live="polite" aria-label="Chat messages">
+                    <div class="message assistant-message">
+                        <div class="message-avatar">💚</div>
+                        <div class="message-bubble">
+                            <strong>Hello! I'm HealthAI.</strong>
+                            <p>
+                                What would you like to learn about
+                                health, nutrition, or food safety today?
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="suggestion-list">
+                    <button class="suggestion-button"
+                            onclick="useSuggestion('What is a balanced diet?')">
+                        What is a balanced diet?
+                    </button>
+                    <button class="suggestion-button"
+                            onclick="useSuggestion('Why are fruits and vegetables important?')">
+                        Benefits of fruits
+                    </button>
+                    <button class="suggestion-button"
+                            onclick="useSuggestion('How can I prevent food poisoning?')">
+                        Food safety tips
+                    </button>
+                </div>
+
+                <form id="chatForm" class="chat-form">
+                    <label class="visually-hidden" for="questionInput">
+                        Enter your health question
+                    </label>
+                    <textarea
+                        id="questionInput"
+                        name="question"
+                        placeholder="Type your question..."
+                        rows="1"
+                        required
+                    ></textarea>
+                    <button type="submit"
+                            class="send-button"
+                            aria-label="Send message">
+                        ➤
+                    </button>
+                </form>
+
+                <p class="chat-note">
+                    HealthAI provides general educational information,
+                    not a medical diagnosis.
+                </p>
+            </div>
+        </section>
+
+
+        <!-- ABOUT SCREEN -->
+        <section id="about" class="app-screen">
+            <div class="screen-heading">
+                <p class="section-label">ABOUT THE APP</p>
+                <h2>About HealthAI</h2>
+            </div>
+
+            <div class="about-card">
+                <div class="about-icon">💚</div>
+                <h3>Health information made simple</h3>
+                <p>
+                    HealthAI is an educational assistant designed to help
+                    users learn about nutrition, healthy eating habits,
+                    and food safety through simple explanations.
+                </p>
+            </div>
+
+            <div class="about-card">
+                <h3>Conversation History</h3>
+                <div id="conversationHistory"><p>Loading conversations...</p></div>
+                <button class="secondary-button" type="button" onclick="newConversation()">New Conversation</button>
+                <button class="text-button" type="button" onclick="saveActiveConversation()">Save Current Conversation</button>
+            </div>
+
+            <div class="about-card">
+                <h3>Our goal</h3>
+                <p>
+                    To make general health education easier to understand
+                    and accessible to everyday users.
+                </p>
+            </div>
+
+            <div class="disclaimer-card">
+                <h3>Important Health Disclaimer</h3>
+                <p>
+                    HealthAI provides general educational information only.
+                    It does not replace a qualified healthcare professional,
+                    medical diagnosis, or treatment. Consult a healthcare
+                    professional for personal medical concerns.
+                </p>
+            </div>
+
+            <p class="app-version">HealthAI · Health Education Assistant</p>
+        </section>
+
+    </main>
+
+
+    <!-- FIXED BOTTOM NAVIGATION -->
+    <nav class="bottom-nav" aria-label="Main navigation">
+        <button class="nav-btn active"
+                data-screen="home"
+                onclick="showScreen('home')">
+            <span aria-hidden="true">⌂</span>
+            <small>Home</small>
+        </button>
+
+        <button class="nav-btn"
+                data-screen="topics"
+                onclick="showScreen('topics')">
+            <span aria-hidden="true">▦</span>
+            <small>Topics</small>
+        </button>
+
+        <button class="nav-btn"
+                data-screen="chat"
+                onclick="showScreen('chat')">
+            <span aria-hidden="true">💬</span>
+            <small>Chat</small>
+        </button>
+
+        <button class="nav-btn"
+                data-screen="about"
+                onclick="showScreen('about')">
+            <span aria-hidden="true">ⓘ</span>
+            <small>About</small>
+        </button>
+    </nav>
+
+    <script src="script.js"></script>
+    <script>
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", function () {
+                navigator.serviceWorker.register("service-worker.js")
+                    .catch(function (error) {
+                        console.log("Service worker registration failed:", error);
+                    });
+            });
+        }
+    </script>
+
+</body>
+</html>
